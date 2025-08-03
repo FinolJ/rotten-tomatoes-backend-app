@@ -1,0 +1,166 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MEDIA_TYPE {
+  TV
+  MOVIE
+}
+
+enum EPISODE_TYPE {
+  STANDARD
+  FINALE
+}
+
+enum REVIEW_COMMENTS_ACTION_TYPE {
+  EDITED
+  DELETED
+}
+
+model Auth {
+  id                            String         @id @default(uuid())
+  email                         String         @unique @db.VarChar(75)
+  password                      String         @db.VarChar(120)
+  confirmed                     Boolean        @default(false)
+  loginAttempts                 Int            @default(0) @map("login_attempts")
+  confirmAttempts               Int            @default(1) @map("confirm_attempts")
+  recoveryPasswordAttempts      Int            @default(0) @map("recovery_password_attempts")
+  timeToLoginAgain              DateTime?      @map("time_to_login_again")
+  timeToRequestConfirmAgain     DateTime?      @map("time_to_request_confirm_again")
+  timeToRequestPasswordRecovery DateTime?      @map("time_to_request_password_recovery")
+  createdAt                     DateTime       @default(now()) @map("created_at")
+  updatedAt                     DateTime       @updatedAt @map("updated_at")
+  Users                         Users[]
+  AuthConfirm                   AuthConfirm[]
+  AuthRecovery                  AuthRecovery[]
+}
+
+model AuthConfirm {
+  id        String   @id @default(uuid())
+  code      Int
+  attempts  Int      @default(0)
+  valid     Boolean  @default(true)
+  lifetime  DateTime
+  createdAt DateTime @default(now())
+  authId    String
+  Auth      Auth     @relation(fields: [authId], references: [id])
+}
+
+model AuthRecovery {
+  id                   String   @id @default(uuid())
+  code                 Int
+  attempts             Int      @default(0)
+  recoveryToken        String   @map("recovery_token")
+  authorizeChangeToken String   @map("authorize_change_token")
+  valid                Boolean  @default(true)
+  lifetime             DateTime
+  createdAt            DateTime @default(now())
+  authId               String
+  Auth                 Auth     @relation(fields: [authId], references: [id])
+}
+
+model Users {
+  id                    String                  @id @default(uuid())
+  firstName             String?                 @map("first_name")
+  lastName              String?                 @map("last_name")
+  authId                String                  @map("auth_id")
+  auth                  Auth                    @relation(fields: [authId], references: [id])
+  createdAt             DateTime                @default(now()) @map("created_at")
+  updatedAt             DateTime                @updatedAt @map("updated_at")
+  CommentsReview        CommentsReview[]
+  CommentsReviewHistory CommentsReviewHistory[]
+}
+
+model Films {
+  id             Int              @id @default(autoincrement())
+  title          String
+  language       String
+  overview       String
+  coverImage     String           @map("cover_image")
+  mediaType      MEDIA_TYPE       @map("media_type")
+  popularity     Float            @default(0.00)
+  voteAverage    Float            @default(0.00) @map("vote_average")
+  voteCount      Int              @default(0) @map("vote_count")
+  releaseDate    DateTime         @map("release_date")
+  Seasons        Seasons[]
+  Categories     Categories[]
+  CommentsReview CommentsReview[]
+  FilmImages     FilmImages[]
+}
+
+model FilmImages {
+  id     Int    @id @default(autoincrement())
+  url    String
+  filmId Int    @map("film_id")
+  Film   Films  @relation(fields: [filmId], references: [id])
+}
+
+model Categories {
+  id    Int     @id @default(autoincrement())
+  name  String
+  Films Films[]
+}
+
+model Seasons {
+  id           Int        @id @default(autoincrement())
+  seasonNumber Int        @map("season_number")
+  episodeCount Int        @map("episode_count")
+  coverImage   String     @map("cover_image")
+  voteCount    Int        @default(0) @map("vote_count")
+  filmId       Int        @map("film_id")
+  voteAverage  Float      @default(0.00) @map("vote_average")
+  name         String
+  overview     String
+  airDate      DateTime   @map("air_date")
+  Film         Films      @relation(fields: [filmId], references: [id])
+  Episodes     Episodes[]
+}
+
+model Episodes {
+  id           Int          @id @default(autoincrement())
+  seasonNumber Int          @map("season_number")
+  runtime      Int          @default(0)
+  voteCount    Int          @default(0) @map("vote_count")
+  seasonId     Int          @map("season_id")
+  voteAverage  Float        @default(0.00) @map("vote_average")
+  name         String
+  overview     String
+  episodeType  EPISODE_TYPE @default(STANDARD) @map("episode_type")
+  airDate      DateTime     @map("air_date")
+  Season       Seasons      @relation(fields: [seasonId], references: [id])
+}
+
+model CommentsReview {
+  id                    Int                     @id @default(autoincrement())
+  score                 Int
+  filmId                Int                     @map("film_id")
+  userId                String                  @map("user_id")
+  content               String                  @db.VarChar(300)
+  createdAt             DateTime                @default(now()) @map("created_at")
+  updatedAt             DateTime                @updatedAt @map("updated_at")
+  Film                  Films                   @relation(fields: [filmId], references: [id])
+  User                  Users                   @relation(fields: [userId], references: [id])
+  CommentsReviewHistory CommentsReviewHistory[]
+}
+
+model CommentsReviewHistory {
+  id        Int            @id @default(autoincrement())
+  score     Int
+  content   String         @db.VarChar(300)
+  userId    String         @map("user_id")
+  commentId Int            @map("comment_id")
+  Comment   CommentsReview @relation(fields: [commentId], references: [id])
+  User      Users          @relation(fields: [userId], references: [id])
+  createdAt DateTime       @default(now()) @map("created_at")
+}
